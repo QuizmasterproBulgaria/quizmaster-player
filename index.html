@@ -27,16 +27,42 @@
   .counter { font-family:'Bebas Neue',sans-serif; font-size:14px; letter-spacing:2px; color:#ffffff50; }
   .cat { font-size:10px; letter-spacing:2px; color:#ffffff30; text-transform:uppercase; text-align:center; margin-bottom:12px; }
   .qtext { font-size:21px; font-weight:600; line-height:1.45; text-align:center; margin-bottom:24px; min-height:52px; }
-  .iframe-box { border-radius:12px; overflow:hidden; margin-bottom:16px; }
-  .waveform { display:flex; align-items:flex-end; justify-content:center; gap:3px; height:44px; margin-bottom:20px; }
-  .bar { width:5px; background:#e94560; border-radius:3px; opacity:.8; animation:wave var(--d) ease-in-out infinite alternate; }
-  @keyframes wave { from{transform:scaleY(.3)} to{transform:scaleY(1)} }
-  .timer-area { display:flex; flex-direction:column; align-items:center; min-height:88px; justify-content:center; margin-bottom:8px; }
+
+  /* MUSIC: iframe скрит зад черен екран, само звук */
+  .music-player {
+    position: relative; height: 80px; margin-bottom: 16px;
+    border-radius: 12px; overflow: hidden; background: #0a0a0f;
+  }
+  .music-player iframe {
+    position: absolute; width: 100%; height: 300px;
+    top: -220px; /* скриваме thumbnail и контролите нагоре */
+    pointer-events: none; border: none;
+  }
+  .music-overlay {
+    position: absolute; inset: 0;
+    background: #0a0a0f;
+    display: flex; align-items: center; justify-content: center;
+    gap: 6px;
+  }
+
+  /* VIDEO: нормален iframe */
+  .video-player { border-radius:12px; overflow:hidden; margin-bottom:16px; aspect-ratio:16/9; }
+  .video-player iframe { width:100%; height:100%; border:none; display:block; }
+
+  .waveform { display:flex; align-items:flex-end; justify-content:center;
+    gap:3px; height:36px; }
+  .bar { width:5px; background:#e94560; border-radius:3px; opacity:.9;
+    animation:wave var(--d) ease-in-out infinite alternate; }
+  @keyframes wave { from{transform:scaleY(.2)} to{transform:scaleY(1)} }
+
+  .timer-area { display:flex; flex-direction:column; align-items:center;
+    min-height:90px; justify-content:center; margin-bottom:8px; }
   .ring { position:relative; width:72px; height:72px; }
   .ring svg { transform:rotate(-90deg); }
-  .rnum { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-    font-family:'Bebas Neue',sans-serif; font-size:26px; }
+  .rnum { position:absolute; inset:0; display:flex; align-items:center;
+    justify-content:center; font-family:'Bebas Neue',sans-serif; font-size:26px; }
   .rlabel { font-size:10px; letter-spacing:3px; color:#ffffff30; margin-top:6px; text-transform:uppercase; }
+
   .btn-main { width:100%; padding:15px; border:none; border-radius:12px;
     font-family:'Bebas Neue',sans-serif; font-size:18px; letter-spacing:4px;
     cursor:pointer; margin-bottom:10px; transition:all .2s;
@@ -66,10 +92,6 @@
 </div>
 
 <script>
-// =============================================
-// ВЪПРОСИ — добавяй нови тук
-// { t: "въпрос", a: "отговор", id: "YouTube_ID", s: start_секунда, e: end_секунда, cat: "категория", type: "music" или "video" }
-// =============================================
 const Q = [
   {t:"Коя е тази песен?", a:"Alphaville — Sounds Like A Melody", id:"sUz2DK-ucWc", s:20, e:40, cat:"80s Music", type:"music"},
   {t:"Познай изпълнителя и песента", a:"Queen — Bohemian Rhapsody", id:"fJ9rUzIMcZQ", s:0, e:20, cat:"80s Music", type:"music"},
@@ -107,11 +129,17 @@ const Q = [
 const TOTAL=Q.length, DUR=20;
 let idx=0, stage='idle', tLeft=0, rev=false, ikey=0, timer=null;
 
-function url(q){ return `https://www.youtube.com/embed/${q.id}?start=${q.s}&end=${q.e}&autoplay=1&rel=0&modestbranding=1&controls=1`; }
+function musicUrl(q){
+  // controls=0 скрива контролите, но браузърът пак зарежда thumbnail
+  // Затова използваме overlay който покрива всичко
+  return `https://www.youtube.com/embed/${q.id}?start=${q.s}&end=${q.e}&autoplay=1&rel=0&modestbranding=1&controls=0&showinfo=0&iv_load_policy=3&disablekb=1`;
+}
+function videoUrl(q){
+  return `https://www.youtube.com/embed/${q.id}?start=${q.s}&end=${q.e}&autoplay=1&rel=0&modestbranding=1&controls=1`;
+}
+
 function stop(){ clearInterval(timer); stage='idle'; tLeft=0; rev=false; ikey++; render(); }
-function play(){ stage='ready'; ikey++; render(); }
-function startT(){
-  stage='playing'; tLeft=DUR; render();
+function play(){ stage='playing'; ikey++; tLeft=DUR; render();
   timer=setInterval(()=>{ tLeft--;
     if(tLeft<=0){ clearInterval(timer); stage='done'; }
     render();
@@ -135,17 +163,21 @@ function render(){
     <div class="cat">${q.cat}</div>
     <div class="qtext">${q.t}</div>
 
-    ${showMedia?`
-      <div class="iframe-box" style="${isV?'aspect-ratio:16/9':'height:80px;overflow:hidden'}">
-        <iframe id="yt${ikey}" width="100%" height="${isV?'315':'80'}"
-          src="${url(q)}" allow="autoplay;encrypted-media" frameborder="0"
-          ${isV?'allowfullscreen':''}></iframe>
+    ${showMedia ? (isV ? `
+      <div class="video-player">
+        <iframe src="${videoUrl(q)}" allow="autoplay;encrypted-media" allowfullscreen></iframe>
       </div>
-      ${!isV&&isPlaying?`<div class="waveform">${Array.from({length:14},(_,i)=>`<div class="bar" style="height:${16+Math.sin(i*1.3)*12}px;--d:${.35+i*.06}s"></div>`).join('')}</div>`:''}
-    `:''}
+    ` : `
+      <div class="music-player">
+        <iframe src="${musicUrl(q)}" allow="autoplay;encrypted-media"></iframe>
+        <div class="music-overlay">
+          ${isPlaying ? Array.from({length:14},(_,i)=>`<div class="bar" style="height:${14+Math.sin(i*1.3)*10}px;--d:${.35+i*.06}s"></div>`).join('') : '<div style="color:#ffffff20;font-size:11px;letter-spacing:2px;">♪ &nbsp; PLAYING &nbsp; ♪</div>'}
+        </div>
+      </div>
+    `) : ''}
 
     <div class="timer-area">
-      ${(isPlaying||stage==='done')?`
+      ${(isPlaying||stage==='done') ? `
         <div class="ring">
           <svg width="72" height="72">
             <circle cx="36" cy="36" r="30" fill="none" stroke="#ffffff10" stroke-width="5"/>
@@ -158,24 +190,18 @@ function render(){
           <div class="rnum">${tLeft}</div>
         </div>
         <div class="rlabel">${stage==='done'?'Времето изтече!':'секунди'}</div>
-      `:''}
+      ` : ''}
     </div>
 
-    ${stage==='idle'?`<button class="btn-main btn-play" onclick="play()">▶ ПУСНИ</button>`:''}
-    ${stage==='ready'?`
-      <div style="text-align:center;color:#ffffff35;font-size:11px;letter-spacing:2px;margin-bottom:10px;">
-        Кликни плейъра веднъж за звук, после:
-      </div>
-      <button class="btn-main btn-play" onclick="startT()">⏱ СТАРТ ТАЙМЕР</button>
-    `:''}
-    ${isPlaying?`<button class="btn-main btn-outline" onclick="stop()">⏹ СТОП</button>`:''}
-    ${stage==='done'?`<button class="btn-main btn-outline" onclick="stop()">↺ ОТНАЧАЛО</button>`:''}
+    ${stage==='idle' ? `<button class="btn-main btn-play" onclick="play()">▶ ПУСНИ</button>` : ''}
+    ${isPlaying ? `<button class="btn-main btn-outline" onclick="stop()">⏹ СТОП</button>` : ''}
+    ${stage==='done' ? `<button class="btn-main btn-outline" onclick="stop()">↺ ОТНАЧАЛО</button>` : ''}
 
-    ${showMedia?`
+    ${showMedia ? `
       <button class="btn-reveal ${rev?'on':''}" onclick="rev=!rev;render()">
-        ${rev?'✓  '+q.a:'ПОКАЖИ ОТГОВОРА'}
+        ${rev ? '✓  '+q.a : 'ПОКАЖИ ОТГОВОРА'}
       </button>
-    `:''}
+    ` : ''}
 
     <div class="nav">
       <button class="btn-nav" onclick="go(-1)">← НАЗАД</button>
