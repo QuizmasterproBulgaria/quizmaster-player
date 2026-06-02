@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuizMaster Pro — Media Player</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;600&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:#0a0a0f; color:#fff; font-family:'Inter',sans-serif;
+    min-height:100vh; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; padding:20px;
+  }
+  .bg { position:fixed; inset:0; pointer-events:none;
+    background:radial-gradient(ellipse 60% 40% at 50% 100%, #e9456022 0%, transparent 70%); }
+  .wrap { width:100%; max-width:560px; z-index:1; }
+  .brand { text-align:center; margin-bottom:24px;
+    font-family:'Bebas Neue',sans-serif; font-size:12px;
+    letter-spacing:8px; color:#e94560; opacity:.7; }
+  .card { background:#13131f; border:1px solid #e9456020;
+    border-radius:20px; padding:32px 36px;
+    box-shadow:0 0 80px #e9456010; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom:24px; }
+  .badge { background:#e9456018; border:1px solid #e9456040; color:#e94560;
+    padding:4px 12px; border-radius:20px; font-size:10px; letter-spacing:2px; }
+  .counter { font-family:'Bebas Neue',sans-serif; font-size:14px; letter-spacing:2px; color:#ffffff50; }
+  .cat { font-size:10px; letter-spacing:2px; color:#ffffff30; text-transform:uppercase; text-align:center; margin-bottom:12px; }
+  .qtext { font-size:21px; font-weight:600; line-height:1.45; text-align:center; margin-bottom:24px; min-height:52px; }
+  .iframe-box { border-radius:12px; overflow:hidden; margin-bottom:16px; }
+  .waveform { display:flex; align-items:flex-end; justify-content:center; gap:3px; height:44px; margin-bottom:20px; }
+  .bar { width:5px; background:#e94560; border-radius:3px; opacity:.8; animation:wave var(--d) ease-in-out infinite alternate; }
+  @keyframes wave { from{transform:scaleY(.3)} to{transform:scaleY(1)} }
+  .timer-area { display:flex; flex-direction:column; align-items:center; min-height:88px; justify-content:center; margin-bottom:8px; }
+  .ring { position:relative; width:72px; height:72px; }
+  .ring svg { transform:rotate(-90deg); }
+  .rnum { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-family:'Bebas Neue',sans-serif; font-size:26px; }
+  .rlabel { font-size:10px; letter-spacing:3px; color:#ffffff30; margin-top:6px; text-transform:uppercase; }
+  .btn-main { width:100%; padding:15px; border:none; border-radius:12px;
+    font-family:'Bebas Neue',sans-serif; font-size:18px; letter-spacing:4px;
+    cursor:pointer; margin-bottom:10px; transition:all .2s;
+    display:flex; align-items:center; justify-content:center; gap:8px; }
+  .btn-play { background:#e94560; color:#fff; }
+  .btn-play:hover { background:#c73450; transform:translateY(-1px); }
+  .btn-outline { background:transparent; border:1px solid #e9456050; color:#e94560; }
+  .btn-reveal { width:100%; padding:13px; background:transparent;
+    border:1px solid #ffffff15; border-radius:12px; color:#ffffff45;
+    font-size:13px; letter-spacing:2px; text-transform:uppercase;
+    cursor:pointer; transition:all .25s; margin-bottom:10px; }
+  .btn-reveal.on { background:#e9456015; border-color:#e9456060; color:#e94560; font-weight:600; }
+  .nav { display:flex; gap:10px; }
+  .btn-nav { flex:1; padding:11px; background:transparent; border:1px solid #ffffff12;
+    border-radius:10px; color:#ffffff40; font-size:12px; letter-spacing:2px;
+    text-transform:uppercase; cursor:pointer; transition:all .2s; }
+  .btn-nav:hover { border-color:#ffffff30; color:#fff; }
+  .btn-next { border-color:#e9456030; color:#e9456070; }
+  .hint { text-align:center; margin-top:14px; color:#ffffff20; font-size:11px; }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="wrap">
+  <div class="brand">QuizMaster Pro — Media Player</div>
+  <div class="card" id="card"></div>
+</div>
+
+<script>
+// =============================================
+// ВЪПРОСИ — добавяй нови тук
+// { t: "въпрос", a: "отговор", id: "YouTube_ID", s: start_секунда, e: end_секунда, cat: "категория", type: "music" или "video" }
+// =============================================
+const Q = [
+  {t:"Коя е тази песен?", a:"Alphaville — Sounds Like A Melody", id:"sUz2DK-ucWc", s:20, e:40, cat:"80s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Queen — Bohemian Rhapsody", id:"fJ9rUzIMcZQ", s:0, e:20, cat:"80s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Michael Jackson — Thriller", id:"sOnqjkJTMaA", s:0, e:20, cat:"80s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Guns N' Roses — Sweet Child O' Mine", id:"1w7OgIMMRc4", s:0, e:18, cat:"80s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Scorpions — Wind of Change", id:"n4RjJKxsamQ", s:0, e:22, cat:"80s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Bon Jovi — Livin' on a Prayer", id:"lDK9QqIzhwk", s:0, e:18, cat:"80s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"ABBA — Dancing Queen", id:"xFrGuyw1V8s", s:17, e:37, cat:"90s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Nirvana — Smells Like Teen Spirit", id:"hTWKbfoikeg", s:0, e:18, cat:"90s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Roxette — It Must Have Been Love", id:"k2C5TjS2sh4", s:0, e:20, cat:"90s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Backstreet Boys — I Want It That Way", id:"4fndeDfaWCg", s:0, e:18, cat:"90s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Spice Girls — Wannabe", id:"gJLIiF15wjQ", s:0, e:15, cat:"90s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Eminem — Lose Yourself", id:"_Yhyp-_hX2s", s:0, e:20, cat:"2000s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Beyoncé — Crazy in Love", id:"ViwtNLUqkMY", s:0, e:18, cat:"2000s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Shakira — Hips Don't Lie", id:"DUT5rEU6pqM", s:0, e:18, cat:"2000s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Amy Winehouse — Rehab", id:"KUmZp8pR1uc", s:0, e:18, cat:"2000s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Adele — Rolling in the Deep", id:"rYEDA3JcQqw", s:0, e:20, cat:"2000s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Adele — Hello", id:"YQHsXMglC9A", s:0, e:20, cat:"2010s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Ed Sheeran — Shape of You", id:"JGwWNGJdvx8", s:0, e:18, cat:"2010s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Dua Lipa — Levitating", id:"TUVcZfQe-Kw", s:0, e:18, cat:"2010s Music", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"The Weeknd — Blinding Lights", id:"4NRXx6U8ABQ", s:0, e:18, cat:"2010s Music", type:"music"},
+  {t:"Познай песента и годината на Eurovision", a:"ABBA — Waterloo (Eurovision 1974)", id:"Sj_9CiNkkn4", s:0, e:20, cat:"Eurovision", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Celine Dion — Ne partez pas sans moi (1988)", id:"FJI9OVoB_es", s:0, e:22, cat:"Eurovision", type:"music"},
+  {t:"Познай изпълнителя и песента", a:"Lordi — Hard Rock Hallelujah (2006)", id:"gAh9NRGNhUU", s:0, e:20, cat:"Eurovision", type:"music"},
+  {t:"От кой филм е тази музика?", a:"The Godfather (1972)", id:"9YM0RMqXVGo", s:0, e:22, cat:"Film Themes", type:"video"},
+  {t:"От кой филм е тази музика?", a:"Jurassic Park (1993)", id:"PJlmYh27MHg", s:0, e:20, cat:"Film Themes", type:"video"},
+  {t:"От кой филм е тази музика?", a:"Harry Potter", id:"LR4FDiBz3Jc", s:0, e:20, cat:"Film Themes", type:"video"},
+  {t:"От кой филм е тази музика?", a:"Pirates of the Caribbean", id:"27mB8verLK8", s:0, e:20, cat:"Film Themes", type:"video"},
+  {t:"От кой сериал е тази музика?", a:"Game of Thrones", id:"jiH3DxEBpv4", s:0, e:20, cat:"TV Themes", type:"video"},
+  {t:"От кой сериал е тази музика?", a:"Friends", id:"XfkpnR504sI", s:0, e:20, cat:"TV Themes", type:"video"},
+  {t:"От кой сериал е тази музика?", a:"Breaking Bad", id:"HhHwnrlZRus", s:0, e:20, cat:"TV Themes", type:"video"},
+  {t:"От кой сериал е тази музика?", a:"Stranger Things", id:"FIBbMXFGXW4", s:0, e:18, cat:"TV Themes", type:"video"},
+];
+
+const TOTAL=Q.length, DUR=20;
+let idx=0, stage='idle', tLeft=0, rev=false, ikey=0, timer=null;
+
+function url(q){ return `https://www.youtube.com/embed/${q.id}?start=${q.s}&end=${q.e}&autoplay=1&rel=0&modestbranding=1&controls=1`; }
+function stop(){ clearInterval(timer); stage='idle'; tLeft=0; rev=false; ikey++; render(); }
+function play(){ stage='ready'; ikey++; render(); }
+function startT(){
+  stage='playing'; tLeft=DUR; render();
+  timer=setInterval(()=>{ tLeft--;
+    if(tLeft<=0){ clearInterval(timer); stage='done'; }
+    render();
+  },1000);
+}
+function go(d){ clearInterval(timer); idx=(idx+d+TOTAL)%TOTAL; stage='idle'; tLeft=0; rev=false; ikey++; render(); }
+
+function render(){
+  const q=Q[idx];
+  const isV=q.type==='video';
+  const C=2*Math.PI*30;
+  const dash=C*(tLeft/DUR);
+  const showMedia=stage!=='idle';
+  const isPlaying=stage==='playing';
+
+  document.getElementById('card').innerHTML=`
+    <div class="topbar">
+      <div class="badge">${isV?'▶ VIDEO':'♪ MUSIC'} ROUND</div>
+      <div class="counter">${idx+1} / ${TOTAL}</div>
+    </div>
+    <div class="cat">${q.cat}</div>
+    <div class="qtext">${q.t}</div>
+
+    ${showMedia?`
+      <div class="iframe-box" style="${isV?'aspect-ratio:16/9':'height:80px;overflow:hidden'}">
+        <iframe id="yt${ikey}" width="100%" height="${isV?'315':'80'}"
+          src="${url(q)}" allow="autoplay;encrypted-media" frameborder="0"
+          ${isV?'allowfullscreen':''}></iframe>
+      </div>
+      ${!isV&&isPlaying?`<div class="waveform">${Array.from({length:14},(_,i)=>`<div class="bar" style="height:${16+Math.sin(i*1.3)*12}px;--d:${.35+i*.06}s"></div>`).join('')}</div>`:''}
+    `:''}
+
+    <div class="timer-area">
+      ${(isPlaying||stage==='done')?`
+        <div class="ring">
+          <svg width="72" height="72">
+            <circle cx="36" cy="36" r="30" fill="none" stroke="#ffffff10" stroke-width="5"/>
+            <circle cx="36" cy="36" r="30" fill="none"
+              stroke="${stage==='done'?'#ffffff20':'#e94560'}"
+              stroke-width="5" stroke-linecap="round"
+              stroke-dasharray="${C}" stroke-dashoffset="${C-dash}"
+              style="transition:stroke-dashoffset .9s linear"/>
+          </svg>
+          <div class="rnum">${tLeft}</div>
+        </div>
+        <div class="rlabel">${stage==='done'?'Времето изтече!':'секунди'}</div>
+      `:''}
+    </div>
+
+    ${stage==='idle'?`<button class="btn-main btn-play" onclick="play()">▶ ПУСНИ</button>`:''}
+    ${stage==='ready'?`
+      <div style="text-align:center;color:#ffffff35;font-size:11px;letter-spacing:2px;margin-bottom:10px;">
+        Кликни плейъра веднъж за звук, после:
+      </div>
+      <button class="btn-main btn-play" onclick="startT()">⏱ СТАРТ ТАЙМЕР</button>
+    `:''}
+    ${isPlaying?`<button class="btn-main btn-outline" onclick="stop()">⏹ СТОП</button>`:''}
+    ${stage==='done'?`<button class="btn-main btn-outline" onclick="stop()">↺ ОТНАЧАЛО</button>`:''}
+
+    ${showMedia?`
+      <button class="btn-reveal ${rev?'on':''}" onclick="rev=!rev;render()">
+        ${rev?'✓  '+q.a:'ПОКАЖИ ОТГОВОРА'}
+      </button>
+    `:''}
+
+    <div class="nav">
+      <button class="btn-nav" onclick="go(-1)">← НАЗАД</button>
+      <button class="btn-nav btn-next" onclick="go(1)">НАПРЕД →</button>
+    </div>
+    <div class="hint">${q.cat} · Въпрос ${idx+1} от ${TOTAL}</div>
+  `;
+}
+
+render();
+</script>
+</body>
+</html>
